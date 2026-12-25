@@ -1,0 +1,46 @@
+cabal-version:      3.4
+name:               kleish
+version:            0.1.0.0
+synopsis:           A minimal, composable Unix shell
+description:
+    Kleish is a minimal, composable Unix shell written in Haskell.
+    See the README for the project philosophy and design principles.
+
+license:            MIT
+license-file:       LICENSE
+author:             urotanketto
+maintainer:         197749865+urotanketto@users.noreply.github.com
+category:           System
+build-type:         Simple
+extra-doc-files:    README.md
+
+common warnings
+    ghc-options: -Wall
+
+library
+    import:           warnings
+    exposed-modules:  MyLib
+    build-depends:    base ^>=4.20.2.0
+    hs-source-dirs:   src
+    default-language: GHC2021
+
+executable kleish
+    import:           warnings
+    main-is:          Main.hs
+    build-depends:
+        base ^>=4.20.2.0,
+        kleish
+
+    hs-source-dirs:   app
+    default-language: GHC2021
+
+test-suite kleish-test
+    import:           warnings
+    type:             exitcode-stdio-1.0
+    main-is:          Main.hs
+    build-depends:
+        base ^>=4.20.2.0,
+        kleish
+
+    hs-source-dirs:   test
+    default-language: GHC2021
