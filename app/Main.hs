@@ -1,8 +1,6 @@
 module Main (main) where
 
-import MyLib qualified (someFunc)
+import Kleish qualified (run)
 
 main :: IO ()
-main = do
-  putStrLn "Hello, Haskell!"
-  MyLib.someFunc
+main = Kleish.run
