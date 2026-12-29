@@ -1,6 +1,6 @@
 module Kleish (run) where
 
-import Control.Monad (unless, when)
+import Control.Monad (when)
 import Data.Foldable (for_)
 import Kleish.Command (Command (..), parseCommand)
 import System.IO (hFlush, hIsTerminalDevice, hPutStr, hPutStrLn, isEOF, stderr, stdin)
@@ -20,10 +20,12 @@ loop interactive = do
     hFlush stderr
 
   eof <- isEOF
-  unless eof $ do
-    line <- getLine
-    for_ (parseCommand line) execute
-    loop interactive
+  if eof
+    then when interactive (hPutStrLn stderr "")
+    else do
+      line <- getLine
+      for_ (parseCommand line) execute
+      loop interactive
 
 execute :: Command -> IO ()
 execute (Command name args) = do
