@@ -13,12 +13,15 @@ check_status() {
     label=$1
     expected=$2
     input=$3
+    expected_output=${4-}
     actual=0
-    printf '%b' "$input" | "$bin" || actual=$?
-    if [ "$actual" -eq "$expected" ]; then
+    output=$(printf '%b' "$input" | "$bin") || actual=$?
+    if [ "$actual" -eq "$expected" ] && [ "$output" = "$expected_output" ]; then
         printf 'PASS  %s (%s)\n' "$label" "$actual"
     else
-        printf 'FAIL  %s (expected %s, got %s)\n' "$label" "$expected" "$actual" >&2
+        printf 'FAIL  %s\n' "$label" >&2
+        printf '      expected status=%s stdout=<%s>\n' "$expected" "$expected_output" >&2
+        printf '      actual   status=%s stdout=<%s>\n' "$actual" "$output" >&2
         failed=1
     fi
 }
@@ -31,4 +34,18 @@ check_status 'missing command'         127 'kleish-nonexistent-command\n'
 check_status 'empty input'             0   ''
 check_status 'failure after success'   1   'true\nfalse\n'
 check_status 'unterminated last line'  1   'false'
+
+# A status alone cannot prove that the shell stopped reading commands.
+check_status 'false continues'           0   'false\necho after\n' 'after'
+check_status 'exit 1 stops'              1   'exit 1\necho after\n'
+check_status 'exit uses initial status'  0   'exit\nfalse\n'
+check_status 'exit keeps last status'    1   'false\n\nexit\ntrue\n'
+check_status 'exit 0 overrides failure'  0   'false\nexit 0\necho after\n'
+check_status 'exit without final LF'     42  'exit 42'
+check_status 'exit upper bound'          255 'exit 255\n'
+
+# Kleish policy for invalid exit arguments in non-interactive mode.
+check_status 'exit out of range'         2   'exit 256\necho after\n'
+check_status 'exit non-numeric'          2   'exit abc\necho after\n'
+check_status 'exit extra argument'       2   'exit 1 2\necho after\n'
 exit "$failed"

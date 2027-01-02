@@ -1,17 +1,23 @@
 module Kleish (run) where
 
-import Control.Monad (when)
+import Control.Monad (guard, when)
+import Data.Char (isDigit)
 import Data.Traversable (for)
 import Kleish.Command (Command (..), parseCommand)
 import System.Exit (ExitCode (..))
 import System.IO (hFlush, hIsTerminalDevice, hPutStr, hPutStrLn, isEOF, stderr, stdin)
 import System.IO.Error (isDoesNotExistError, isPermissionError, tryIOError)
 import System.Process (spawnProcess, waitForProcess)
+import Text.Read (readMaybe)
 
 newtype ShellState = ShellState
   { lastStatus :: ExitCode
   }
   deriving (Eq, Show)
+
+data LoopControl
+  = Continue ShellState
+  | Stop ShellState
 
 initialState :: ShellState
 initialState = ShellState {lastStatus = ExitSuccess}
@@ -40,8 +46,32 @@ loop interactive !state = do
       pure state
     else do
       line <- getLine
-      result <- for (parseCommand line) execute
-      loop interactive (updateStatus state result)
+      control <- step interactive state (parseCommand line)
+      case control of
+        Continue next -> loop interactive next
+        Stop final -> pure final
+
+step :: Bool -> ShellState -> Maybe Command -> IO LoopControl
+step interactive state (Just (Command "exit" args)) =
+  case args of
+    [] -> pure (Stop state)
+    [arg]
+      | Just status <- parseExitStatus arg ->
+          pure (Stop (updateStatus state (Just status)))
+    _ -> do
+      hPutStrLn stderr "kleish: exit: expected no arguments or a decimal status from 0 to 255"
+      let next = updateStatus state (Just (ExitFailure 2))
+      pure (if interactive then Continue next else Stop next)
+step _ state command = do
+  result <- for command execute
+  pure (Continue (updateStatus state result))
+
+parseExitStatus :: String -> Maybe ExitCode
+parseExitStatus arg = do
+  guard (all isDigit arg)
+  n <- readMaybe arg :: Maybe Integer
+  guard (n <= 255)
+  pure (if n == 0 then ExitSuccess else ExitFailure (fromInteger n))
 
 execute :: Command -> IO ExitCode
 execute (Command name args) = do
