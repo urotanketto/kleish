@@ -4,6 +4,8 @@ import Control.Monad (guard, when)
 import Data.Char (isDigit)
 import Data.Traversable (for)
 import Kleish.Command (Command (..), parseCommand)
+import System.Directory (setCurrentDirectory)
+import System.Environment (lookupEnv)
 import System.Exit (ExitCode (..))
 import System.IO (hFlush, hIsTerminalDevice, hPutStr, hPutStrLn, isEOF, stderr, stdin)
 import System.IO.Error (isDoesNotExistError, isPermissionError, tryIOError)
@@ -74,6 +76,13 @@ parseExitStatus arg = do
   pure (if n == 0 then ExitSuccess else ExitFailure (fromInteger n))
 
 execute :: Command -> IO ExitCode
+execute (Command "cd" []) = do
+  home <- lookupEnv "HOME"
+  case home of
+    Just path | not (null path) -> changeDirectory path
+    _ -> cdError 1 "HOME is unset or empty"
+execute (Command "cd" [path]) = changeDirectory path
+execute (Command "cd" _) = cdError 2 "expected at most one directory"
 execute (Command name args) = do
   started <- tryIOError (spawnProcess name args)
   case started of
@@ -88,6 +97,18 @@ execute (Command name args) = do
         -- On Unix, waitForProcess represents signal N as ExitFailure (-N).
         Right (ExitFailure n) | n < 0 -> pure (ExitFailure (128 + abs n))
         Right status -> pure status
+
+changeDirectory :: FilePath -> IO ExitCode
+changeDirectory path = do
+  result <- tryIOError (setCurrentDirectory path)
+  case result of
+    Left err -> cdError 1 (show err)
+    Right () -> pure ExitSuccess
+
+cdError :: Int -> String -> IO ExitCode
+cdError code message = do
+  hPutStrLn stderr ("kleish: cd: " ++ message)
+  pure (ExitFailure code)
 
 reportError :: Int -> IOError -> IO ExitCode
 reportError code err = do

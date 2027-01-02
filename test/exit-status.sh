@@ -48,4 +48,16 @@ check_status 'exit upper bound'          255 'exit 255\n'
 check_status 'exit out of range'         2   'exit 256\necho after\n'
 check_status 'exit non-numeric'          2   'exit abc\necho after\n'
 check_status 'exit extra argument'       2   'exit 1 2\necho after\n'
+
+# Observe the working directory in a new process, not just the status of cd.
+root=$(pwd -P)
+check_status 'cd clears failure'       0 'false\ncd src\nexit\n'
+check_status 'cd affects next command' 0 'cd src\npwd -P\n' "$root/src"
+check_status 'cd relative to new cwd'  0 'cd src\ncd ../test\npwd -P\n' "$root/test"
+check_status 'cd to a file fails'      1 'cd kleish.cabal\nexit\n'
+check_status 'failed cd keeps cwd'     0 'cd src\ncd Kleish.hs\npwd -P\n' "$root/src"
+check_status 'cd extra argument'       2 'cd src test\nexit\n'
+HOME="$root/test" check_status 'cd uses HOME'  0 'cd\npwd -P\n' "$root/test"
+HOME=''           check_status 'cd empty HOME' 1 'cd\nexit\n'
+
 exit "$failed"
